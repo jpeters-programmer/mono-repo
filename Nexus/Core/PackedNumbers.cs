@@ -31,8 +31,7 @@ public class PackedNumbersReader
     {
         this.packedNumbers = packedNumbers;
     }
-    public ReadOnlyMemory<byte> ReadOne()
-
+    public ReadOnlyMemory<byte> Read()
     {
         var packed = packedNumbers.AsSpan();
         PackedType packedType = (PackedType)packed[readPos];
@@ -55,16 +54,16 @@ public class PackedNumbersReader
         var leftString = leftPacked.ConvertToWholeNumber(isNeg).GetUtf8String();
 
         if (rightPackedSize == 0)
-        { 
+        {
             return leftString;
         }
-            
+
         var rightPacked = packed.Slice(readPos, rightPackedSize);
         readPos += rightPackedSize;
         var rightString = rightPacked.ConvertToWholeNumber(false).GetUtf8String();
 
         int bytesSizeTotal = leftString.Length + 1 + rightString.Length;
-       
+
         byte[] result = new byte[bytesSizeTotal];
         Span<byte> resultSpan = result;
 
@@ -85,17 +84,36 @@ public class PackedNumbersCollector
         byte[] bytes = new byte[size];
         Memory<byte> span = bytes;
         int pos = 0;
-        foreach(var pn in packedNumbers)
+        foreach (var pn in packedNumbers)
         {
             pn.Memory.CopyTo(span.Slice(pos, pn.Memory.Length));
-            pos+=pn.Memory.Length;
+            pos += pn.Memory.Length;
         }
         return new PackedNumbers(bytes);
+    }
+
+    public byte[] GetPacked2()
+    {
+        byte[] bytes = new byte[size];
+        Memory<byte> span = bytes;
+        int pos = 0;
+        foreach (var pn in packedNumbers)
+        {
+            pn.Memory.CopyTo(span.Slice(pos, pn.Memory.Length));
+            pos += pn.Memory.Length;
+        }
+        return bytes;
     }
 
     public void Add(ReadOnlySpan<byte> span)
     {
         PackedNumber pn = new(span);
+        size += pn.Memory.Length;
+        packedNumbers.Add(pn);
+    }
+
+    public void Add(PackedNumber pn)
+    {
         size += pn.Memory.Length;
         packedNumbers.Add(pn);
     }
@@ -149,8 +167,8 @@ public readonly struct PackedNumber
         {
             bytes = new byte[(int)leftNumberSize + 1];
             marker = (PackedType)leftNumberSize;
-            if (isNeg) 
-                marker = marker.GetNeg();
+            if (isNeg)
+                marker = marker.GetNegativeEquivilent();
 
             bytes[0] = (byte)marker;
             left.PackBytes((int)leftNumberSize, 1, bytes);
@@ -200,7 +218,7 @@ public readonly struct PackedNumber
         //flip to neg version if required
         if (isNeg)
         {
-            marker = marker.GetNeg();
+            marker = marker.GetNegativeEquivilent();
         }
         int packedSize = marker.GetPackedSize();
         //+1 for the marker
@@ -219,6 +237,7 @@ public readonly struct PackedNumber
     }
 
     public ReadOnlyMemory<byte> Memory => bytes;
+
 
     private static unsafe byte[] GetPackedBytes(byte marker, double value)
     {
@@ -239,7 +258,7 @@ public readonly struct PackedNumber
 public static class Extensions
 {
 
-    public static PackedType GetNeg(this PackedType packedType)
+    public static PackedType GetNegativeEquivilent(this PackedType packedType)
     {
         return (PackedType)((int)packedType + (int)PackedType.OneSixSplit);
     }
@@ -543,75 +562,6 @@ public static class PackedTypeExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(packedType), $"Not expected packedType value: {packedType}")
         };
     }
-}
-
-public class MemoryBufferWriter : IBufferWriter<byte>
-{
-    private Memory<byte> _buffer;
-    private int _index;
-
-
-    public MemoryBufferWriter(int initialCapacity = 24)
-    {
-        _buffer = new Memory<byte>(new byte[initialCapacity]);
-        _index = 0;
-    }
-
-
-    public void Advance(int count)
-    {
-        if (count < 0 || _index + count > _buffer.Length)
-        {
-            throw new InvalidOperationException("Cannot advance past the end of the buffer");
-        }
-
-
-        _index += count;
-    }
-
-
-    public Memory<byte> GetMemory(int sizeHint = 0)
-    {
-        EnsureCapacity(sizeHint);
-        return _buffer[_index..];
-    }
-
-
-    public Span<byte> GetSpan(int sizeHint = 0)
-    {
-        EnsureCapacity(sizeHint);
-        return _buffer.Span[_index..];
-    }
-
-
-    private void EnsureCapacity(int sizeHint)
-    {
-        if (sizeHint < 0)
-        {
-            throw new ArgumentException("Size hint cannot be negative", nameof(sizeHint));
-        }
-
-
-        if (sizeHint == 0)
-        {
-            sizeHint = 1;
-        }
-
-
-        if (_index + sizeHint > _buffer.Length)
-        {
-            int newSize = Math.Max(_index + sizeHint, _buffer.Length * 2);
-            Memory<byte> newBuffer = new Memory<byte>(new byte[newSize]);
-            _buffer.Slice(0, _index).CopyTo(newBuffer);
-            _buffer = newBuffer;
-        }
-    }
-
-
-    public Memory<byte> WrittenMemory => _buffer.Slice(0, _index);
-
-
-    public int WrittenCount => _index;
 }
 
 

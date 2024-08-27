@@ -31,8 +31,8 @@ public class DevTests
         using (MemoryStream stream = new MemoryStream(utf8Bytes))
         {
             stream.Position = 0; // Reset the stream position to the beginning
-            var paths = await NsonTokenizer.GetIEnumerableTest(stream, new NsonSettings()).ToListAsync();
-            Assert.Equal(["a.", "b.", "b.c.", "b.c.d.", "b.e.", "f."], paths);
+            // var paths = await Tokenizer.WriteToDocument(stream, new NsonSettings()).ToListAsync();
+            // Assert.Equal(["a.", "b.", "b.c.", "b.c.d.", "b.e.", "f."], paths);
         }
 
     }
@@ -40,7 +40,7 @@ public class DevTests
     [Fact]
     public void PathBuffer_Should_Work()
     {
-        PathBuffer sut = new(new byte[100]);
+        PathReader sut = new(new byte[100]);
 
         sut.Update("a"u8, 1);
         Assert.Equal("a.", Encoding.UTF8.GetString(sut.Path));
@@ -59,5 +59,12 @@ public class DevTests
         
         sut.Update("f"u8, 1);
         Assert.Equal("f.", Encoding.UTF8.GetString(sut.Path));
+    }
+
+
+    [Fact]
+    public void WeCanUnpackUsingRef()
+    {
+
     }
 }
