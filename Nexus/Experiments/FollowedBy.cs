@@ -4,7 +4,7 @@ public enum FollowedBy : byte
 {
     Object,
     Array,
-    Token,
+    Value,
     QuotedToken
 }
 

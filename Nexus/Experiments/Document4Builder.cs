@@ -18,7 +18,7 @@ public partial class Document4Builder
     private readonly List<ushort> shortValueRefs = [];
     private readonly List<RepetitiveList<uint>> pathSets = [];
     private readonly FlagsBuilder valueTypeFlags = new();
-    
+
     private uint rootPathset;
     private readonly PackedNumbersCollector packedNumbersCollector = new();
     private byte[] lastPath = null!;
@@ -158,7 +158,7 @@ public partial class Document4Builder
                     shortValueRefs.Add(coreKey);
                     valueTypeFlags.Add(true);
                 }
-                AddPath(FollowedBy.Token);
+                AddPath(FollowedBy.Value);
             }
         }
         else if (type == TokenType.False)
@@ -186,9 +186,9 @@ public partial class Document4Builder
             TokenType.StartObject => FollowedBy.Object,
             TokenType.StartArray => FollowedBy.Array,
             TokenType.String => FollowedBy.QuotedToken,
-            TokenType.True => FollowedBy.Token,
-            TokenType.False => FollowedBy.Token,
-            TokenType.Null => FollowedBy.Token,
+            TokenType.True => FollowedBy.Value,
+            TokenType.False => FollowedBy.Value,
+            TokenType.Null => FollowedBy.Value,
             _ => throw new ArgumentOutOfRangeException(nameof(afterPathTokenType))
         });
         AddPath(path);
@@ -233,140 +233,5 @@ public partial class Document4Builder
 
 }
 
-public class TraversalState
-{
-    private readonly List<Structure> jsonStructures = new(10);
-    private readonly List<int> arrayLengths = [];
-    private readonly List<List<uint>> objectFields = [];
-    private readonly List<uint> objectFieldSets = [];
-    private readonly List<uint> valueKeys = [];
-    private readonly PackedNumbersCollector packedNumbersCollector = new();
-    private ReadOnlyMemory<byte> lastField;
-    public int Depth => jsonStructures.Count;
-   
-    public Structure GetStructure(int up = 0) => jsonStructures[^(up+1)];
-    public List<uint> GetObjectFields() => objectFields[^1];
-    public int GetArrayLength() => arrayLengths[^1];
 
-    public void StartArray()
-    {
-        var structure = GetStructure();
-        if (structure == Structure.Array)
-        {
-            arrayLengths[^1]++;
-        }
-        else if (structure == Structure.Property)
-        {
-            FinishAddField(FollowedBy.Object);
-        }
-
-        jsonStructures.Add(Structure.Array);
-        arrayLengths.Add(0);
-    }
-
-    public void EndArray()
-    {
-        jsonStructures.RemoveAt(jsonStructures.Count - 1);
-    }
-
-    public void StartObject()
-    {
-        var structure = GetStructure();
-        if (structure == Structure.Array)
-        {
-            arrayLengths[^1]++;
-        }
-        else if (structure == Structure.Property)
-        {
-            FinishAddField(FollowedBy.Object);
-        }
-
-        jsonStructures.Add(Structure.Object);
-        objectFields.Add([]);
-    }
-
-    public void EndObject()
-    {
-        jsonStructures.RemoveAt(jsonStructures.Count - 1);
-        //convert fields to fieldset
-        var fields = objectFields[^1];
-        uint pathSet =  Document4Cache.Instance.GetOrCreatePathset(fields);
-        objectFieldSets.Add(pathSet);
-        //remove fields
-        objectFields.RemoveAt(objectFields.Count - 1);
-    }
-
-    public void AddField(ReadOnlyMemory<byte> bytes)
-    {
-        lastField = bytes;
-    }
-
-    public void AddValue(ReadOnlyMemory<byte> value, ValueType valueType)
-    {
-        var structure = GetStructure();
-        if (structure == Structure.Property)
-        {
-            FinishAddField(FollowedBy.Token);
-        }
-        else if (structure == Structure.Array)
-        {
-            arrayLengths[^1]++;
-        }
-
-        if (valueType == ValueType.Number)
-        {
-            PackedNumber pn = new(value.Span);
-            var (left, right) = pn.PackedType.GetComponentSizes();
-            var shouldPack = (left, right) switch
-            {
-                ( < 4, 0) => true,
-                _ => false
-            };
-            if (shouldPack)
-            {
-                packedNumbersCollector.Add(pn);
-                valueKeys.Add(Document4Cache.PACKED_REF);
-            } 
-            else
-            {
-                uint valueKey = Document4Cache.Instance.GetOrCreateValueKey(value);
-                valueKeys.Add(valueKey);
-            }
-        }
-    }
-
-    private void FinishAddField(FollowedBy followedBy)
-    {
-        uint fieldKey = Document4Cache.Instance.GetOrCreateField(lastField, followedBy);
-        GetObjectFields().Add(fieldKey);
-    }
-
-    public void AddNull() => AddKnown(Document4Cache.NULL_REF);
-
-    public void AddTrue() => AddKnown(Document4Cache.TRUE_REF);
-
-    public void AddFalse() => AddKnown(Document4Cache.FALSE_REF);
-
-    private void AddKnown(ushort key)
-    {
-        if (GetStructure() == Structure.Array)
-            arrayLengths[^1]++;
-        
-        valueKeys.Add(key);
-    }
-}
-
-public enum Structure : byte
-{
-    Object,
-    Property,
-    Value,
-    Array,
-}
-
-public enum ValueType : byte
-{
-    String,
-    Number
-}
 

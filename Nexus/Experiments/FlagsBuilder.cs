@@ -4,7 +4,19 @@ namespace Experiments;
 
 public class FlagsBuilder
 {
-    private readonly List<byte> flags = [];
+    /// <summary>
+    /// Creates a new instance of this class
+    /// </summary>
+    /// <param name="size">The number of bits to hold</param>
+    public FlagsBuilder(int size)
+    {
+        flags = new(size / 8);
+    }
+    public FlagsBuilder()
+    {
+        flags = [];
+    }
+    private readonly List<byte> flags;
     public IReadOnlyList<byte> Flags => flags;
     private ushort count;
     public void Add(bool flag)
@@ -29,9 +41,9 @@ public class FlagsBuilder
 
 public class FlagsReader
 {
-    private readonly byte[] flags;
+    private readonly ReadOnlyMemory<byte> flags;
     private ushort index = 0;
-    public FlagsReader(byte[] flags)
+    public FlagsReader(ReadOnlyMemory<byte> flags)
     {
         this.flags = flags;
     }
@@ -41,8 +53,7 @@ public class FlagsReader
         int byteIndex = index / 8;
         int bitToRead = index % 8;
         index++;
-        return BitUtils.GetBit(flags[byteIndex], bitToRead);
+        return BitUtils.GetBit(flags.Span[byteIndex], bitToRead);
     }
-
 }
 

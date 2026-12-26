@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 
 namespace Experiments;
@@ -5,6 +6,7 @@ namespace Experiments;
 public class RepetitiveList<T> where T : notnull
 {
     Repitition first;
+    
     private List<Repitition>? values;
     public IEnumerable<T> GetValues()
     {
@@ -46,8 +48,10 @@ public class RepetitiveList<T> where T : notnull
                 return;
             }
 
-            values = new(2);
-            values.Add(new(value, 1));
+            values = new(2)
+            {
+                new(value, 1)
+            };
             return;
         }
 
@@ -61,6 +65,8 @@ public class RepetitiveList<T> where T : notnull
 
         values.Add(new(value, 1));
     }
+
+    [MemberNotNullWhen(true, nameof(values))]
     public bool HasVariants => values?.Count > 0;
 
     record struct Repitition(T Value, short Count);

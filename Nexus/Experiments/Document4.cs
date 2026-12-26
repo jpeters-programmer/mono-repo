@@ -62,7 +62,7 @@ public class Document4Serializer
                    
 
                 }
-                else if (path.FollowedBy == FollowedBy.Token)
+                else if (path.FollowedBy == FollowedBy.Value)
                 {
                     yield return new([(byte)':']);
                     yield return IterateValue(doc, valueIsShort, packedNumbersReader, ref valueKeyIndex, ref shortValueKeyIndex);

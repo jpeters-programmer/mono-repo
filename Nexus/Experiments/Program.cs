@@ -3,6 +3,8 @@ using System.Diagnostics;
 using Experiments;
 
 List<int> items = [1,2,3,4];
+int index = 0;
+var value = items[index++];
 
 
 Stopwatch stopwatch = Stopwatch.StartNew();
@@ -36,8 +38,9 @@ document4Builder.ReadJson(json);
 
 Document4 document4 = document4Builder.Build();
 
+var json2 = Document4Serializer.ToJson(document4).AsString();
 
-
+Console.WriteLine("goodbye");
 
 // Document1 doc1 = ConvertToDocument1(json);
 // Document2 doc2 = ConvertToDocument2(json);
